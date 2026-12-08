@@ -2,19 +2,24 @@
 
 **Last Updated:** December 8, 2026
 
-InputOverlay is designed to visualize live keyboard, mouse, and touchpad inputs locally on your screen for tutorials, presentations, livestreams, and screen recordings.
+InputOverlay draws a live overlay of keyboard, mouse, and touchpad input on web pages. It is meant for tutorials, presentations, livestreams, and screen recordings.
 
-## Data Collection & Transmission
-- **No personal data is collected, recorded, or transmitted.**
-- All keyboard, mouse, and touchpad events are processed **strictly in memory on your device** solely to render the live visual overlay and are discarded immediately after the keycap or mouse animation finishes.
-- InputOverlay makes **zero network requests**, uses **no analytics or tracking**, and has **no external servers**.
+## Data collection and transmission
 
-## Password & Sensitive Field Protection
-- By default, InputOverlay automatically pauses key display whenever focus is inside password fields (`<input type="password">`) or sensitive inputs (such as one-time codes and payment card fields) so sensitive text is never accidentally displayed on screen.
+InputOverlay does not collect personal data and does not send data to the developer. The extension has no account system, no analytics, and no server of its own. Its code does not make network requests.
 
-## Local Storage
-- InputOverlay uses Chrome's `chrome.storage.sync` API solely to save your extension preferences (overlay on/off state, position, size, colors, theme preset, layout, and any custom key labels you configure).
-- No browsing history, page content, or typed keystrokes are ever stored.
+Keystrokes, clicks, scrolling, and touchpad gestures are handled only in memory on your device so the overlay can be drawn. They are dropped when the animation ends. They are not saved, and the developer cannot see them.
+
+## Preferences saved in Chrome
+
+Settings you choose are stored with Chrome's `chrome.storage.sync` API. That includes whether the overlay is on, its position and size, theme and colors, and any custom key labels you create. A custom label is a display name you assign (for example Space → JUMP). It is not a history of keys you pressed.
+
+If Chrome Sync is on for your Google account, Chrome may copy those preferences to your other signed-in computers. Chrome does that, not InputOverlay. The developer cannot read synced settings. Typed keystrokes, page contents, and browsing history are not stored.
+
+## Sensitive fields
+
+By default, the overlay hides keys while focus is in a password field, or in an input whose autocomplete hint is a password, a one-time code, a card number, a card security code, or a card expiration. The extension looks only at the control type and that autocomplete hint. It does not read or store the value in the field.
 
 ## Contact
-If you have questions about this privacy policy, please contact the developer via the support email listed on the Chrome Web Store page.
+
+Questions about this policy: use the support email on the Chrome Web Store listing for InputOverlay.

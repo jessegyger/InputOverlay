@@ -44,10 +44,46 @@
     customKeyList: document.getElementById('customKeyList')
   };
 
-  function savePartial(partial) {
+  // chrome.storage.sync allows about 120 writes per minute. Sliders and color
+  // pickers fire input continuously, so those writes are throttled.
+  let pendingSync = null;
+  let syncTimer = null;
+  let lastSyncAt = 0;
+  const SYNC_MIN_INTERVAL_MS = 600;
+
+  function flushSync() {
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+    if (!pendingSync) return;
+    const payload = pendingSync;
+    pendingSync = null;
+    lastSyncAt = Date.now();
+    const writing = chrome.storage.sync.set(payload);
+    if (writing && typeof writing.catch === 'function') writing.catch(() => {});
+  }
+
+  function enqueueSync(partial, throttle) {
+    pendingSync = Object.assign({}, pendingSync || {}, partial);
+    if (!throttle) {
+      flushSync();
+      return;
+    }
+    const wait = SYNC_MIN_INTERVAL_MS - (Date.now() - lastSyncAt);
+    if (wait <= 0) {
+      flushSync();
+      return;
+    }
+    if (!syncTimer) syncTimer = setTimeout(flushSync, wait);
+  }
+
+  window.addEventListener('pagehide', flushSync);
+
+  function savePartial(partial, options) {
     currentSettings = Defaults.mergeSettings(Object.assign({}, currentSettings, partial));
-    chrome.storage.sync.set(partial);
     renderUI();
+    enqueueSync(partial, !!(options && options.throttle));
   }
 
   function renderUI() {
@@ -96,15 +132,22 @@
   }
 
   function renderPresets() {
-    els.presetGrid.innerHTML = '';
+    els.presetGrid.textContent = '';
     Object.entries(Defaults.THEME_PRESETS).forEach(([, preset]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'preset-btn';
-      btn.innerHTML = `
-        <span class="preset-swatch" style="background:${preset.bgColor};border-color:${preset.accentColor};"></span>
-        <span>${preset.name}</span>
-      `;
+
+      const swatch = document.createElement('span');
+      swatch.className = 'preset-swatch';
+      swatch.style.background = preset.bgColor;
+      swatch.style.borderColor = preset.accentColor;
+
+      const name = document.createElement('span');
+      name.textContent = preset.name;
+
+      btn.appendChild(swatch);
+      btn.appendChild(name);
       btn.addEventListener('click', () => {
         savePartial({
           bgColor: preset.bgColor,
@@ -121,11 +164,13 @@
   function renderCustomKeyList() {
     const map = currentSettings.customKeyLabels || {};
     const entries = Object.entries(map);
-    els.customKeyList.innerHTML = '';
+    els.customKeyList.textContent = '';
 
     if (entries.length === 0) {
-      els.customKeyList.innerHTML =
-        '<div class="empty-state">No custom key labels yet. Capture a key above to rename it!</div>';
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No custom key labels yet. Capture a key above to rename it!';
+      els.customKeyList.appendChild(empty);
       return;
     }
 
@@ -192,17 +237,17 @@
     els.hideInPasswordFields.addEventListener('change', () => savePartial({ hideInPasswordFields: els.hideInPasswordFields.checked }));
     els.lockPosition.addEventListener('change', () => savePartial({ lockPosition: els.lockPosition.checked }));
 
-    els.mouseSize.addEventListener('input', () => savePartial({ mouseSize: parseFloat(els.mouseSize.value) }));
-    els.keySize.addEventListener('input', () => savePartial({ keySize: parseFloat(els.keySize.value) }));
-    els.keyDurationMs.addEventListener('input', () => savePartial({ keyDurationMs: parseInt(els.keyDurationMs.value, 10) }));
-    els.maxVisibleKeys.addEventListener('input', () => savePartial({ maxVisibleKeys: parseInt(els.maxVisibleKeys.value, 10) }));
+    bindLive(els.mouseSize, () => ({ mouseSize: parseFloat(els.mouseSize.value) }));
+    bindLive(els.keySize, () => ({ keySize: parseFloat(els.keySize.value) }));
+    bindLive(els.keyDurationMs, () => ({ keyDurationMs: parseInt(els.keyDurationMs.value, 10) }));
+    bindLive(els.maxVisibleKeys, () => ({ maxVisibleKeys: parseInt(els.maxVisibleKeys.value, 10) }));
     els.layout.addEventListener('change', () => savePartial({ layout: els.layout.value }));
 
-    els.bgColor.addEventListener('input', () => savePartial({ bgColor: els.bgColor.value }));
-    els.textColor.addEventListener('input', () => savePartial({ textColor: els.textColor.value }));
-    els.accentColor.addEventListener('input', () => savePartial({ accentColor: els.accentColor.value }));
-    els.borderColor.addEventListener('input', () => savePartial({ borderColor: els.borderColor.value }));
-    els.opacity.addEventListener('input', () => savePartial({ opacity: parseFloat(els.opacity.value) }));
+    bindLive(els.bgColor, () => ({ bgColor: els.bgColor.value }));
+    bindLive(els.textColor, () => ({ textColor: els.textColor.value }));
+    bindLive(els.accentColor, () => ({ accentColor: els.accentColor.value }));
+    bindLive(els.borderColor, () => ({ borderColor: els.borderColor.value }));
+    bindLive(els.opacity, () => ({ opacity: parseFloat(els.opacity.value) }));
     els.animationStyle.addEventListener('change', () => savePartial({ animationStyle: els.animationStyle.value }));
 
     els.resetPosBtn.addEventListener('click', () => {
@@ -217,10 +262,17 @@
     });
 
     els.resetAllBtn.addEventListener('click', () => {
+      pendingSync = null;
+      if (syncTimer) {
+        clearTimeout(syncTimer);
+        syncTimer = null;
+      }
       const fresh = Defaults.mergeSettings({});
-      chrome.storage.sync.set(fresh);
       currentSettings = fresh;
       renderUI();
+      lastSyncAt = Date.now();
+      const writing = chrome.storage.sync.set(fresh);
+      if (writing && typeof writing.catch === 'function') writing.catch(() => {});
     });
 
     // Key Capture & Custom Label Editor
@@ -287,16 +339,36 @@
     });
   }
 
+  function bindLive(el, readPartial) {
+    el.addEventListener('input', () => savePartial(readPartial(), { throttle: true }));
+    el.addEventListener('change', () => savePartial(readPartial()));
+  }
+
   function ensureActiveTabInjected() {
     chrome.runtime.sendMessage({ type: 'ENSURE_INJECTED' }, (res) => {
-      if (chrome.runtime.lastError || !res) return;
-      if (res.restricted) {
-        els.tabNotice.textContent =
-          'Chrome blocks overlays on internal pages (like chrome:// or New Tab). Open any normal website to see the overlay!';
-        els.tabNotice.classList.remove('hidden');
-      } else {
+      if (chrome.runtime.lastError || !res || res.ok) {
         els.tabNotice.classList.add('hidden');
+        return;
       }
+      const messages = {
+        webstore: 'Chrome blocks extensions on the Chrome Web Store. Open a normal website.',
+        file: 'For local files, enable Allow access to file URLs on chrome://extensions.',
+        unavailable: 'This page cannot show the overlay (PDFs and some special pages). Open a normal website.',
+        restricted: 'Chrome blocks this on browser pages (chrome:// and New Tab). Open a normal website.'
+      };
+      els.tabNotice.textContent = messages[res.reason] || messages.restricted;
+      els.tabNotice.classList.remove('hidden');
+    });
+  }
+
+  function showAssignedShortcut() {
+    if (!chrome.commands || !chrome.commands.getAll) return;
+    chrome.commands.getAll((commands) => {
+      if (chrome.runtime.lastError) return;
+      const toggle = (commands || []).find((command) => command.name === 'toggle-overlay');
+      const kbd = document.getElementById('shortcutKey');
+      if (!kbd) return;
+      kbd.textContent = toggle && toggle.shortcut ? toggle.shortcut : 'Not set';
     });
   }
 
@@ -305,11 +377,15 @@
     renderPresets();
     bindControls();
     ensureActiveTabInjected();
+    showAssignedShortcut();
 
-    chrome.storage.sync.get(null, (stored) => {
-      currentSettings = Defaults.mergeSettings(stored);
-      renderUI();
-    });
+    try {
+      chrome.storage.sync.get(null, (stored) => {
+        if (chrome.runtime.lastError) return;
+        currentSettings = Defaults.mergeSettings(stored);
+        renderUI();
+      });
+    } catch (_) {}
   }
 
   init();

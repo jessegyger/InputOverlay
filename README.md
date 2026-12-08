@@ -8,7 +8,7 @@
 
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-38bdf8?style=for-the-badge&logo=googlechrome&logoColor=white)](manifest.json)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-10b981?style=for-the-badge)](manifest.json)
-[![100% Local](https://img.shields.io/badge/Privacy-100%25%20Local-6366f1?style=for-the-badge)](PRIVACY.md)
+[![No keystroke logging](https://img.shields.io/badge/Privacy-No%20keystroke%20logging-6366f1?style=for-the-badge)](PRIVACY.md)
 
 Show every keystroke, hotkey, mouse click, turning scroll wheel, and laptop touchpad gesture live on screen — built for **tutorials, demos, livestreams, and screen recordings**.
 
@@ -49,8 +49,8 @@ Show every keystroke, hotkey, mouse click, turning scroll wheel, and laptop touc
   - **Key Label Editor**: Capture any key and rename what the overlay displays (e.g., `Space → JUMP`, `MetaLeft → ⌘ Cmd`).
 - **Quick Toggle & Privacy First**
   - Toggle on/off from the toolbar popup or press **`Alt+Shift+O`** anywhere.
-  - **Hide in Password Fields** is enabled by default — automatically pauses key display inside password, OTP, and payment card inputs.
-  - **Zero network requests** and **zero keystroke logging** — see [PRIVACY.md](PRIVACY.md).
+  - **Hide in Password Fields** is enabled by default — pauses key display in password fields and in inputs marked as one-time codes or card number, security code, or expiration.
+  - **No keystroke logging and no developer server.** Preferences are saved with `chrome.storage.sync` (Chrome may sync those settings if Chrome Sync is on). See [PRIVACY.md](PRIVACY.md).
 
 ---
 
@@ -93,14 +93,27 @@ InputOverlay/
 │   ├── popup.html        # Settings popup UI
 │   ├── popup.css         # Dark-themed popup & custom scrollbar styling
 │   └── popup.js          # Live settings & custom key label editor
-├── icons/                # Extension PNG icons (16, 48, 128)
-├── store-assets/         # Chrome Web Store screenshots & promo tile
-├── demo.html             # Standalone local sandbox page
-└── PRIVACY.md            # Privacy policy
+├── icons/                # Extension PNG icons (16, 32, 48, 128)
+├── store-assets/         # README images and a 440×280 promo tile
+├── scripts/
+│   └── package.sh        # Builds the Chrome Web Store zip
+├── demo.html             # Standalone local sandbox page (not in the store zip)
+├── PRIVACY.md            # Privacy policy
+└── STORE_LISTING.md      # Dashboard copy for the Chrome Web Store
 ```
+
+---
+
+## Package for the Chrome Web Store
+
+```bash
+scripts/package.sh
+```
+
+This writes `dist/InputOverlay-v<version>.zip` with the manifest at the zip root. The demo page, docs, and `store-assets/` are left out. Upload that zip in the developer dashboard. Listing text and the privacy notes are in [STORE_LISTING.md](STORE_LISTING.md).
 
 ---
 
 ## Privacy
 
-InputOverlay runs **100% locally** in your browser. It never logs, stores, or transmits keystrokes, clicks, or browsing data. Full details are in [PRIVACY.md](PRIVACY.md).
+InputOverlay does not log keystrokes or send them to a server. It keeps what you type in memory only long enough to draw the overlay, and it saves your settings with Chrome sync storage. Full details are in [PRIVACY.md](PRIVACY.md).
