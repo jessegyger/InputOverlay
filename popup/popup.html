@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InputOverlay Settings</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <div class="brand-dot" id="statusDot"></div>
+      <div>
+        <h1>InputOverlay</h1>
+        <p class="subtitle">Shortcut: <kbd>Alt+Shift+O</kbd></p>
+      </div>
+    </div>
+    <label class="switch" title="Turn overlay on or off">
+      <input type="checkbox" id="enabledToggle" />
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <div class="notice hidden" id="tabNotice"></div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="general" role="tab">General</button>
+    <button class="tab" data-tab="style" role="tab">Style</button>
+    <button class="tab" data-tab="keys" role="tab">Key Labels</button>
+  </nav>
+
+  <main class="content">
+    <!-- GENERAL TAB -->
+    <section class="panel active" id="tab-general">
+      <div class="card">
+        <div class="row-toggle">
+          <span>Show Keyboard</span>
+          <label class="switch small">
+            <input type="checkbox" id="showKeyboard" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="row-toggle">
+          <div>
+            <span>Single Key Mode</span>
+            <small class="hint">Show only one key at a time</small>
+          </div>
+          <label class="switch small">
+            <input type="checkbox" id="singleKeyMode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="row-toggle">
+          <span>Show Mouse / Touchpad</span>
+          <label class="switch small">
+            <input type="checkbox" id="showMouse" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="field" style="margin-top:2px;">
+          <label class="block-label" for="pointerDevice">Pointer Style</label>
+          <select id="pointerDevice">
+            <option value="mouse">Desktop Mouse (Turning Wheel)</option>
+            <option value="touchpad">Laptop Touchpad (Trails &amp; Gestures)</option>
+          </select>
+        </div>
+        <div class="field" id="mouseMotionField">
+          <label class="block-label" for="mouseMotionStyle">Mouse Movement Visual</label>
+          <select id="mouseMotionStyle">
+            <option value="palm">Palm Rest Tracker (Mini Pad)</option>
+            <option value="edge">Edge Glow (Highlight Direction)</option>
+            <option value="both">Both (Edge Glow + Palm Tracker)</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="row-toggle">
+          <span>Show Mouse Action Badge</span>
+          <label class="switch small">
+            <input type="checkbox" id="showMouseLabels" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="row-toggle">
+          <div>
+            <span>Hide in Password Fields</span>
+            <small class="hint">Auto-pauses keys in password &amp; card inputs</small>
+          </div>
+          <label class="switch small">
+            <input type="checkbox" id="hideInPasswordFields" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="row-toggle">
+          <div>
+            <span>Lock Position</span>
+            <small class="hint">Click-through mode (disables dragging)</small>
+          </div>
+          <label class="switch small">
+            <input type="checkbox" id="lockPosition" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="field-head">
+            <label for="mouseSize">Mouse / Touchpad Size</label>
+            <span class="val" id="mouseSizeVal">1.0×</span>
+          </div>
+          <input type="range" id="mouseSize" min="0.5" max="2.2" step="0.05" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="keySize">Key Size</label>
+            <span class="val" id="keySizeVal">1.0×</span>
+          </div>
+          <input type="range" id="keySize" min="0.6" max="2.0" step="0.05" />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label for="keyDurationMs">Key Fade Delay</label>
+            <span class="val" id="keyDurationMsVal">1.4s</span>
+          </div>
+          <input type="range" id="keyDurationMs" min="300" max="4000" step="100" />
+        </div>
+
+        <div class="field" id="maxKeysField">
+          <div class="field-head">
+            <label for="maxVisibleKeys">Max Visible Keys</label>
+            <span class="val" id="maxVisibleKeysVal">6</span>
+          </div>
+          <input type="range" id="maxVisibleKeys" min="1" max="12" step="1" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label class="block-label" for="layout">Overlay Layout</label>
+          <select id="layout">
+            <option value="mouse-left">Mouse Left • Keys Right</option>
+            <option value="mouse-right">Keys Left • Mouse Right</option>
+            <option value="stacked">Stacked (Mouse Above Keys)</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button class="btn secondary" id="resetPosBtn">Reset Position</button>
+          <button class="btn danger-ghost" id="resetAllBtn">Reset All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STYLE TAB -->
+    <section class="panel" id="tab-style">
+      <div class="card">
+        <label class="block-label">Theme Presets</label>
+        <div class="presets" id="presetGrid"></div>
+      </div>
+
+      <div class="card">
+        <label class="block-label">Custom Colors</label>
+        <div class="color-grid">
+          <label class="color-item">
+            <span>Background</span>
+            <input type="color" id="bgColor" />
+          </label>
+          <label class="color-item">
+            <span>Text</span>
+            <input type="color" id="textColor" />
+          </label>
+          <label class="color-item">
+            <span>Accent / Glow</span>
+            <input type="color" id="accentColor" />
+          </label>
+          <label class="color-item">
+            <span>Border</span>
+            <input type="color" id="borderColor" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="field-head">
+            <label for="opacity">Opacity</label>
+            <span class="val" id="opacityVal">92%</span>
+          </div>
+          <input type="range" id="opacity" min="0.3" max="1" step="0.02" />
+        </div>
+
+        <div class="field">
+          <label class="block-label" for="animationStyle">Key Pop Animation</label>
+          <select id="animationStyle">
+            <option value="pop">Pop (Snappy Spring)</option>
+            <option value="slide">Slide Up (Clean)</option>
+            <option value="bounce">Bounce (Playful)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEY LABELS TAB -->
+    <section class="panel" id="tab-keys">
+      <div class="card">
+        <label class="block-label">Rename Any Key</label>
+        <p class="help-text">
+          Click the capture box and press any key, then type what you want the overlay to display.
+        </p>
+        <div class="key-editor-form">
+          <button type="button" class="capture-btn" id="captureKeyBtn">
+            Press a key…
+          </button>
+          <input
+            type="text"
+            id="customLabelInput"
+            placeholder="Custom text (e.g. Jump, ⌘, Fire)"
+            maxlength="24"
+          />
+          <button type="button" class="btn primary" id="saveKeyLabelBtn">Save</button>
+        </div>
+        <div class="quick-keys">
+          <span class="quick-label">Quick pick:</span>
+          <button type="button" class="chip" data-code="Space">Space</button>
+          <button type="button" class="chip" data-code="ControlLeft">Ctrl</button>
+          <button type="button" class="chip" data-code="ShiftLeft">Shift</button>
+          <button type="button" class="chip" data-code="MetaLeft">Win</button>
+          <button type="button" class="chip" data-code="Enter">Enter</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="list-head">
+          <label class="block-label" style="margin:0;">Custom Key Labels</label>
+          <button type="button" class="link-btn" id="clearKeyLabelsBtn">Clear All</button>
+        </div>
+        <div class="custom-list" id="customKeyList"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

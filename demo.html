@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InputOverlay — Local Sandbox</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 220vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #1e293b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      padding: 40px 28px;
+    }
+    .box {
+      max-width: 720px;
+      margin: 0 auto;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px 28px;
+      backdrop-filter: blur(8px);
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    p { color: #cbd5e1; line-height: 1.6; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    button {
+      background: #0284c7;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    .scroll-hint {
+      margin-top: 28px;
+      padding: 16px;
+      border: 1px dashed #475569;
+      border-radius: 10px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>InputOverlay Sandbox</h1>
+    <p>
+      Type keys, hold keys down, left/right/middle-click, and scroll the mouse wheel to test the live overlay.
+      Drag the overlay anywhere on screen, or hover over the mouse widget and drag its bottom-right dot to resize it!
+    </p>
+    <div class="controls">
+      <button onclick="setTheme('midnight')">Midnight Neon</button>
+      <button onclick="setTheme('emerald')">Matrix Mint</button>
+      <button onclick="setTheme('sunset')">Sunset Pulse</button>
+      <button onclick="setTheme('amber')">Cyber Amber</button>
+      <button onclick="setTheme('light')">Clean Light</button>
+      <button class="secondary" onclick="toggleCustomSpace()">Rename Space → "JUMP"</button>
+    </div>
+    <div class="scroll-hint">
+      Scroll up and down on this page to watch the virtual mouse wheel physically turn with momentum!
+    </div>
+  </div>
+
+  <script src="shared/defaults.js"></script>
+  <script src="content/overlay.js"></script>
+  <script>
+    function setTheme(id) {
+      const preset = window.InputOverlayDefaults.THEME_PRESETS[id];
+      if (preset && window.__INPUT_OVERLAY_API__) {
+        window.__INPUT_OVERLAY_API__.updateSettings(preset);
+      }
+    }
+    let renamed = false;
+    function toggleCustomSpace() {
+      renamed = !renamed;
+      window.__INPUT_OVERLAY_API__.updateSettings({
+        customKeyLabels: renamed ? { Space: 'JUMP' } : {}
+      });
+    }
+  </script>
+</body>
+</html>
