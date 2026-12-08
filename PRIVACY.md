@@ -18,8 +18,8 @@ If Chrome Sync is on for your Google account, Chrome may copy those preferences 
 
 ## Sensitive fields
 
-By default, the overlay hides keys while focus is in a password field, or in an input whose autocomplete hint is a password, a one-time code, a card number, a card security code, or a card expiration. The extension looks only at the control type and that autocomplete hint. It does not read or store the value in the field.
+By default, the overlay hides keys while focus is in a password field, a one-time-code or card field (including cardholder name, number, security code, and expiration), or a field whose name or id looks like a password, OTP, PIN, CVV, or card field. The same pause applies to a contenteditable region inside one of those fields. The extension looks only at the control type and those hints. It does not read or store the value in the field.
 
 ## Contact
 
-Questions about this policy: use the support email on the Chrome Web Store listing for InputOverlay.
+Questions about this policy: jessegyger@gmail.com

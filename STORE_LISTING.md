@@ -2,7 +2,7 @@
 
 Copy the blocks below into the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 
-The images in `store-assets/` are **not** ready to upload as store screenshots. `screenshot-1` and `screenshot-2` are marketing pictures. Screenshot 2 shows a settings panel that is not the real popup. The store requires pictures of the real extension. See section 4.
+Upload the 1280×800 screenshots in `store-assets/`. They are captures of the real extension. See section 4. Contact email for the listing and the privacy policy: jessegyger@gmail.com.
 
 ---
 
@@ -22,11 +22,7 @@ Upload `dist/InputOverlay-v1.0.0.zip` (version follows `manifest.json`). The zip
 
 - **Name (57 / 75):** `InputOverlay — Keystroke, Mouse & Touchpad Screen Overlay`
 - **Category:** Productivity
-- **Summary (126 / 132), from the manifest description:**
-
-  > Show keystrokes, mouse clicks, scroll & touchpad gestures on screen. Live keycaster overlay for tutorials, demos & recordings.
-
-  The overlay only runs on web pages, not on the desktop or on `chrome://` pages. If you want the summary to say that, this fits in 132 characters (129):
+- **Summary (129 / 132), from the manifest description:**
 
   > Show keystrokes, mouse clicks, scroll & touchpad gestures on web pages. Live keycaster overlay for tutorials, demos & recordings.
 
@@ -41,14 +37,14 @@ Upload `dist/InputOverlay-v1.0.0.zip` (version follows `manifest.json`). The zip
   > • **Move, resize, click-through:** Drag the overlay, resize the mouse or touchpad, or lock it so clicks pass through.
   > • **Themes and key labels:** Five themes or custom colors, opacity, fade time, and renamed key legends (Space → JUMP).
   > • **Shortcut:** Toggle from the toolbar popup or with Alt+Shift+O (the default; you can change it at chrome://extensions/shortcuts). The popup shows the shortcut Chrome actually assigned.
-  > • **Privacy:** Keystrokes stay in memory on the device and are not logged or sent to a server. Password, one-time-code, and card number / security code / expiration fields are hidden by default. Settings are saved with chrome.storage.sync.
+  > • **Privacy:** Keystrokes stay in memory on the device and are not logged or sent to a server. Password, OTP, PIN, and card fields (including cardholder name) are hidden by default, including inside embedded frames. Settings are saved with chrome.storage.sync. Questions: jessegyger@gmail.com.
   >
   > **Works well for:**
   > • Screen recordings and browser tutorials
   > • Live coding and shortcut demos
   > • Livestreams that need a KeyCastr-style overlay inside Chrome
   >
-  > It does not run on chrome:// pages, the New Tab page, the Chrome Web Store, or most PDFs. It does not see keystrokes typed inside cross-origin iframes.
+  > It also draws input from embedded frames on the page, including cross-origin frames, as one overlay on the top page. It does not run on chrome:// pages, the New Tab page, the Chrome Web Store, or most PDFs.
 
 ---
 
@@ -84,7 +80,7 @@ Check the three certification statements (not selling or transferring user data,
 
 `https://github.com/jessegyger/InputOverlay/blob/main/PRIVACY.md`
 
-Put a real support email in `PRIVACY.md` and in the developer account before you submit, then merge that change to `main` so this URL shows the email. The policy currently points at the store listing email, which is circular until the listing has one.
+Support email, also in that policy: jessegyger@gmail.com. Merge to `main` before you submit so this URL shows the email.
 
 If a reviewer asks you to disclose user activity anyway, reply that keystrokes and pointer events are processed on the device to draw the overlay, are not stored, and are not sent to the developer.
 
@@ -99,9 +95,13 @@ If a reviewer asks you to disclose user activity anyway, reply that keystrokes a
 | Asset | Size | Ready to upload? |
 | --- | --- | --- |
 | Store icon | 128×128 PNG | Yes. Upload `icons/icon128.png`. |
-| Screenshot | 1280×800 or 640×400, JPEG or 24-bit PNG, **no alpha** | **No.** Replace `store-assets/screenshot-*.png` with captures of the real overlay on a normal web page and the real popup. At least one is required. |
-| Small promo tile | 440×280, no alpha | Yes. `store-assets/promo-tile-440x280.png` is optional but the right size. |
+| Screenshot | 1280×800, 24-bit PNG, no alpha | Yes. Upload all five files below. They are captures of the real overlay and the real popup. |
+| Small promo tile | 440×280, no alpha | Yes. `store-assets/promo-tile-440x280.png` is a crop of the real overlay. |
 
-Do not upload the current screenshots. They are posters, and the settings panel in the second one does not match the popup.
+1. `store-assets/screenshot-1-keystrokes.png`
+2. `store-assets/screenshot-2-mouse.png`
+3. `store-assets/screenshot-3-popup.png`
+4. `store-assets/screenshot-4-touchpad.png`
+5. `store-assets/screenshot-5-labels.png`
 
 A 1400×560 marquee promo is optional and not in the repo.

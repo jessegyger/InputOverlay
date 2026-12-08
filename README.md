@@ -19,11 +19,15 @@ Show every keystroke, hotkey, mouse click, turning scroll wheel, and laptop touc
 ## Screenshots
 
 <p align="center">
-  <img src="store-assets/screenshot-1-mouse-keys.png" alt="Desktop Mouse and 3D Mechanical Keycaps Overlay" width="100%" />
+  <img src="store-assets/screenshot-1-keystrokes.png" alt="Real overlay showing Ctrl, Shift, and K on a web page" width="100%" />
 </p>
 
 <p align="center">
-  <img src="store-assets/screenshot-2-touchpad-settings.png" alt="Laptop Touchpad Mode and Settings Popup" width="100%" />
+  <img src="store-assets/screenshot-2-mouse.png" alt="Real mouse click and scroll overlay" width="100%" />
+</p>
+
+<p align="center">
+  <img src="store-assets/screenshot-3-popup.png" alt="Real InputOverlay settings popup" width="100%" />
 </p>
 
 ---
@@ -49,7 +53,8 @@ Show every keystroke, hotkey, mouse click, turning scroll wheel, and laptop touc
   - **Key Label Editor**: Capture any key and rename what the overlay displays (e.g., `Space → JUMP`, `MetaLeft → ⌘ Cmd`).
 - **Quick Toggle & Privacy First**
   - Toggle on/off from the toolbar popup or press **`Alt+Shift+O`** anywhere.
-  - **Hide in Password Fields** is enabled by default — pauses key display in password fields and in inputs marked as one-time codes or card number, security code, or expiration.
+  - **Hide in Password Fields** is enabled by default. It pauses keys in password, OTP, PIN, and card fields (including cardholder name), and in a contenteditable region inside those fields. Ordinary text fields still show what you type.
+  - **Embedded frames.** Keystrokes and pointer input inside iframes on the page are drawn once, on the top page, including cross-origin frames. Password fields inside a frame stay hidden.
   - **No keystroke logging and no developer server.** Preferences are saved with `chrome.storage.sync` (Chrome may sync those settings if Chrome Sync is on). See [PRIVACY.md](PRIVACY.md).
 
 ---
@@ -99,6 +104,7 @@ InputOverlay/
 │   └── package.sh        # Builds the Chrome Web Store zip
 ├── demo.html             # Standalone local sandbox page (not in the store zip)
 ├── PRIVACY.md            # Privacy policy
+├── LICENSE               # MIT License, copyright Jesse Gyger
 └── STORE_LISTING.md      # Dashboard copy for the Chrome Web Store
 ```
 
@@ -116,4 +122,6 @@ This writes `dist/InputOverlay-v<version>.zip` with the manifest at the zip root
 
 ## Privacy
 
-InputOverlay does not log keystrokes or send them to a server. It keeps what you type in memory only long enough to draw the overlay, and it saves your settings with Chrome sync storage. Full details are in [PRIVACY.md](PRIVACY.md).
+InputOverlay does not log keystrokes or send them to a server. It keeps what you type in memory only long enough to draw the overlay, and it saves your settings with Chrome sync storage. Full details are in [PRIVACY.md](PRIVACY.md). Questions: jessegyger@gmail.com.
+
+This project is licensed under the [MIT License](LICENSE). Copyright Jesse Gyger.

@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "InputOverlay — Keystroke, Mouse & Touchpad Screen Overlay",
   "version": "1.0.0",
-  "description": "Show keystrokes, mouse clicks, scroll & touchpad gestures on screen. Live keycaster overlay for tutorials, demos & recordings.",
+  "minimum_chrome_version": "111",
+  "description": "Show keystrokes, mouse clicks, scroll & touchpad gestures on web pages. Live keycaster overlay for tutorials, demos & recordings.",
   "permissions": [
     "storage",
     "scripting"
@@ -42,7 +43,8 @@
       "matches": ["<all_urls>"],
       "js": ["shared/defaults.js", "content/overlay.js"],
       "run_at": "document_idle",
-      "all_frames": false
+      "all_frames": true,
+      "match_about_blank": true
     }
   ]
 }
