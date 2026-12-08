@@ -8,7 +8,17 @@
   const hasChromeStorage =
     typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync;
 
+  const isTopFrame = (() => {
+    try {
+      return window.top === window;
+    } catch (_) {
+      return false;
+    }
+  })();
+
   let settings = Defaults.mergeSettings({});
+  // Stay hidden until saved settings load, so a disabled overlay does not flash on.
+  let settingsHydrated = !hasChromeStorage;
 
   // Runtime state
   const heldKeys = new Map(); // code -> { el, count, timer, label }
@@ -18,6 +28,7 @@
   const heldMouseButtons = new Set(); // 0=LMB, 1=MMB, 2=RMB, 3=Back, 4=Forward
   const mouseDownAt = new Map();      // button -> timestamp for minimum flash visibility
   const mouseReleaseTimers = new Map(); // button -> timeout id
+  const mouseDownHandledAt = new Map(); // button -> timestamp, so auxclick does not double-fire
   const MIN_CLICK_FLASH_MS = 140;
   let mouseLabelTimer = null;
 
@@ -66,6 +77,9 @@
   let palmCoreEl = null;
   let btnEls = {};
   let resizeHandleEl = null;
+
+  // screenX - clientX, learned from events in this frame, so iframe input lines up
+  let mouseScreenOffset = null;
 
   // Desktop mouse motion visualizer state (edge glow + palm rest tracker)
   const mouseMotion = {
@@ -796,7 +810,7 @@
     hostEl.style.cssText =
       'display:block !important;position:fixed !important;top:0 !important;left:0 !important;width:0 !important;height:0 !important;overflow:visible !important;pointer-events:none !important;z-index:2147483647 !important;margin:0 !important;padding:0 !important;border:0 !important;';
 
-    shadowRoot = hostEl.attachShadow({ mode: 'open' });
+    shadowRoot = hostEl.attachShadow({ mode: 'closed' });
 
     const styleEl = document.createElement('style');
     styleEl.textContent = buildStyles();
@@ -870,6 +884,7 @@
 
     setupDragAndResize();
 
+    if (!settingsHydrated) containerEl.classList.add('io-hidden');
     (document.documentElement || document.body).appendChild(hostEl);
     applySettingsToDOM();
   }
@@ -895,7 +910,7 @@
     containerEl.style.setProperty('--io-key-scale', String(settings.keySize));
     containerEl.style.setProperty('--io-mouse-scale', String(settings.mouseSize));
 
-    containerEl.classList.toggle('io-hidden', !settings.enabled);
+    containerEl.classList.toggle('io-hidden', !settingsHydrated || !settings.enabled);
     containerEl.classList.toggle('io-locked', !!settings.lockPosition);
 
     containerEl.classList.remove('layout-mouse-left', 'layout-mouse-right', 'layout-stacked');
@@ -1081,32 +1096,62 @@
     }
   }
 
+  // Whole tokens only, so "search", "email", and "card" layout classes still show keys.
+  const SENSITIVE_FIELD_RE =
+    /password|passwd|passcode|one[\s_-]?time(?:[\s_-]?code)?|(?:^|[^a-z0-9])otp(?:[^a-z0-9]|$)|totp|(?:^|[^a-z0-9])2fa(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])mfa(?:[^a-z0-9]|$)|verification[\s_-]?code|auth(?:entication)?[\s_-]?code|security[\s_-]?code|(?:^|[^a-z0-9])cvv(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])cvc(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])csc(?:[^a-z0-9]|$)|card[\s_-]?number|cardnumber|credit[\s_-]?card|card[\s_-]?holder|name[\s_-]?on[\s_-]?card|(?:^|[^a-z0-9])cc[\s_-]?(?:number|num|name|exp|csc|cvc|cvv)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])pin(?:[^a-z0-9]|$)/i;
+
+  function attrsLookSensitive(el) {
+    if (!el || !el.getAttribute) return false;
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (ac.includes('password') || ac.includes('one-time-code') || ac.includes('cc-')) return true;
+    const blob = [
+      el.getAttribute('name'),
+      el.getAttribute('id'),
+      el.getAttribute('placeholder'),
+      el.getAttribute('aria-label')
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return SENSITIVE_FIELD_RE.test(blob);
+  }
+
+  function controlIsSensitive(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const tag = el.tagName;
+    if (tag === 'INPUT') {
+      if ((el.type || '').toLowerCase() === 'password') return true;
+      return attrsLookSensitive(el);
+    }
+    if (tag === 'TEXTAREA') return attrsLookSensitive(el);
+    if (el.isContentEditable) return attrsLookSensitive(el);
+    return false;
+  }
+
   function isSensitiveField(target) {
-    const checkEl = (el) => {
-      if (!el || el.nodeType !== 1) return false;
-      const tag = el.tagName;
-      if (tag === 'INPUT') {
-        const type = (el.type || '').toLowerCase();
-        if (type === 'password') return true;
-        const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
-        if (
-          ac.includes('password') ||
-          ac.includes('one-time-code') ||
-          ac.includes('cc-number') ||
-          ac.includes('cc-csc')
-        ) {
-          return true;
-        }
+    const walk = (start) => {
+      let el = start && start.nodeType === 1 ? start : start && start.parentElement;
+      let hops = 0;
+      let editable = null;
+      while (el && hops < 10 && el !== document.body && el !== document.documentElement) {
+        if (controlIsSensitive(el)) return true;
+        if (el.isContentEditable) editable = el;
+        el = el.parentElement;
+        hops++;
+      }
+      // Contenteditable sitting inside a password, OTP, or card wrapper.
+      let wrap = editable && editable.parentElement;
+      for (let i = 0; i < 3 && wrap && wrap !== document.body; i++) {
+        if (attrsLookSensitive(wrap)) return true;
+        wrap = wrap.parentElement;
       }
       return false;
     };
 
-    if (checkEl(target)) return true;
+    if (walk(target)) return true;
 
-    // Walk into open shadow roots for activeElement
     let active = document.activeElement;
     while (active) {
-      if (checkEl(active)) return true;
+      if (walk(active)) return true;
       active = active.shadowRoot ? active.shadowRoot.activeElement : null;
     }
     return false;
@@ -1114,7 +1159,7 @@
 
   function handleKeyDown(e) {
     if (!settings.enabled || !settings.showKeyboard) return;
-    if (settings.hideInPasswordFields && isSensitiveField(e.target)) return;
+    if (!e.fromFrame && settings.hideInPasswordFields && isSensitiveField(e.target)) return;
 
     const code = e.code || e.key;
     const label = Defaults.resolveKeyLabel(e.code, e.key, settings.customKeyLabels);
@@ -1293,16 +1338,19 @@
       mouseReleaseTimers.delete(button);
     }
 
-    if (!heldMouseButtons.has(button)) {
-      mouseDownAt.set(button, performance.now());
+    const alreadyHeld = heldMouseButtons.has(button);
+    const now = performance.now();
+    if (!alreadyHeld) {
+      mouseDownAt.set(button, now);
     }
+    mouseDownHandledAt.set(button, now);
 
     heldMouseButtons.add(button);
     setMouseButtonState(button, true);
     updateHeldMouseLabel();
 
-    if (settings.pointerDevice === 'touchpad') {
-      const now = performance.now();
+    // pointerdown and mousedown both reach here for one click; draw the gesture once
+    if (!alreadyHeld && settings.pointerDevice === 'touchpad') {
       if (button === 1) {
         // 3-finger tap / middle click visual on touchpad
         tpGesture = {
@@ -1327,6 +1375,8 @@
 
   function triggerMouseButtonUp(button) {
     if (typeof button !== 'number' || button < 0) return;
+    // Stamp releases too, so a long press still suppresses the matching auxclick.
+    mouseDownHandledAt.set(button, performance.now());
     if (!heldMouseButtons.has(button)) return;
 
     const downTime = mouseDownAt.get(button) || 0;
@@ -1359,7 +1409,21 @@
     triggerMouseButtonUp(e.button);
   }
 
+  function noteScreenOffset(e) {
+    if (!e || e.fromFrame) return;
+    if (typeof e.screenX !== 'number' || typeof e.clientX !== 'number') return;
+    mouseScreenOffset = { x: e.screenX - e.clientX, y: e.screenY - e.clientY };
+  }
+
+  function viewportFromScreen(screenX, screenY) {
+    if (mouseScreenOffset) {
+      return { x: screenX - mouseScreenOffset.x, y: screenY - mouseScreenOffset.y };
+    }
+    return { x: screenX - window.screenX, y: screenY - window.screenY };
+  }
+
   function handlePointerDown(e) {
+    noteScreenOffset(e);
     if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
     triggerMouseButtonDown(e.button);
   }
@@ -1370,13 +1434,15 @@
   }
 
   function handleAuxClick(e) {
-    // Fallback for middle/side clicks if autoscroll interfered with pointerdown/mousedown
+    // Fallback for middle/side clicks if autoscroll interfered with pointerdown/mousedown.
+    // Skip when pointer/mouse down already handled this click, or the button flashes twice.
     if (!settings.enabled || !settings.showMouse) return;
-    if (e.button === 1 || e.button === 3 || e.button === 4) {
-      if (!heldMouseButtons.has(e.button)) {
-        triggerMouseButtonDown(e.button);
-        triggerMouseButtonUp(e.button);
-      }
+    if (e.button !== 1 && e.button !== 3 && e.button !== 4) return;
+    const last = mouseDownHandledAt.get(e.button) || 0;
+    if (performance.now() - last < 800) return;
+    if (!heldMouseButtons.has(e.button)) {
+      triggerMouseButtonDown(e.button);
+      triggerMouseButtonUp(e.button);
     }
   }
 
@@ -1701,6 +1767,7 @@
   }
 
   function handlePointerMove(e) {
+    noteScreenOffset(e);
     if (!settings.enabled || !settings.showMouse) return;
     if (e.pointerType === 'touch') return;
 
@@ -1927,66 +1994,212 @@
     applySettingsToDOM();
   }
 
+  function whenReady(handler) {
+    return function (event) {
+      if (!settingsHydrated) return;
+      handler(event);
+    };
+  }
+
+  function sendRelay(kind, detail) {
+    if (!hasChromeStorage || !chrome.runtime || !chrome.runtime.sendMessage) return;
+    try {
+      chrome.runtime.sendMessage({ type: 'RELAY_INPUT', kind, detail }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch (_) {}
+  }
+
+  let relayMoveQueued = false;
+  let pendingRelayMove = null;
+
+  function relayPointerMove(e) {
+    if (!e || e.pointerType === 'touch') return;
+    pendingRelayMove = {
+      screenX: e.screenX,
+      screenY: e.screenY,
+      pointerType: e.pointerType || 'mouse'
+    };
+    if (relayMoveQueued) return;
+    relayMoveQueued = true;
+    requestAnimationFrame(() => {
+      relayMoveQueued = false;
+      if (pendingRelayMove) sendRelay('pointermove', pendingRelayMove);
+      pendingRelayMove = null;
+    });
+  }
+
+  function relayTouch(e) {
+    const touches = [];
+    for (let i = 0; i < e.touches.length && i < 5; i++) {
+      const t = e.touches[i];
+      touches.push({ identifier: t.identifier, screenX: t.screenX, screenY: t.screenY });
+    }
+    sendRelay('touch', { touches });
+  }
+
+  function attachRelayListeners() {
+    const listen = { capture: true, passive: true };
+    window.addEventListener('keydown', whenReady((e) => {
+      if (settings.hideInPasswordFields && isSensitiveField(e.target)) return;
+      sendRelay('keydown', { code: e.code || '', key: e.key || '' });
+    }), listen);
+    window.addEventListener('keyup', whenReady((e) => {
+      sendRelay('keyup', { code: e.code || '', key: e.key || '' });
+    }), listen);
+    window.addEventListener('pointerdown', whenReady((e) => {
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      sendRelay('pointerdown', { button: e.button, pointerType: e.pointerType || 'mouse', screenX: e.screenX, screenY: e.screenY });
+    }), listen);
+    window.addEventListener('pointermove', whenReady(relayPointerMove), listen);
+    window.addEventListener('pointerup', whenReady((e) => {
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      sendRelay('pointerup', { button: e.button, pointerType: e.pointerType || 'mouse' });
+    }), listen);
+    window.addEventListener('mousedown', whenReady((e) => {
+      sendRelay('mousedown', { button: e.button });
+    }), listen);
+    window.addEventListener('mouseup', whenReady((e) => {
+      sendRelay('mouseup', { button: e.button });
+    }), listen);
+    window.addEventListener('auxclick', whenReady((e) => {
+      sendRelay('auxclick', { button: e.button });
+    }), listen);
+    window.addEventListener('wheel', whenReady((e) => {
+      sendRelay('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, ctrlKey: !!e.ctrlKey });
+    }), listen);
+    window.addEventListener('touchstart', whenReady(relayTouch), listen);
+    window.addEventListener('touchmove', whenReady(relayTouch), listen);
+    window.addEventListener('touchend', whenReady(relayTouch), listen);
+    window.addEventListener('touchcancel', whenReady(relayTouch), listen);
+  }
+
+  function applyRemoteInput(kind, detail) {
+    if (!detail || typeof detail !== 'object') return;
+    const num = (value) => (typeof value === 'number' && isFinite(value) ? value : 0);
+    const point = viewportFromScreen(num(detail.screenX), num(detail.screenY));
+    const event = {
+      fromFrame: true,
+      code: typeof detail.code === 'string' ? detail.code : '',
+      key: typeof detail.key === 'string' ? detail.key : '',
+      button: num(detail.button),
+      pointerType: typeof detail.pointerType === 'string' ? detail.pointerType : 'mouse',
+      clientX: point.x,
+      clientY: point.y,
+      screenX: num(detail.screenX),
+      screenY: num(detail.screenY),
+      deltaX: num(detail.deltaX),
+      deltaY: num(detail.deltaY),
+      ctrlKey: !!detail.ctrlKey,
+      target: null,
+      touches: []
+    };
+    if (kind === 'touch' && Array.isArray(detail.touches)) {
+      event.touches = detail.touches.slice(0, 5).map((touch) => {
+        const at = viewportFromScreen(num(touch && touch.screenX), num(touch && touch.screenY));
+        return { identifier: num(touch && touch.identifier), clientX: at.x, clientY: at.y };
+      });
+    }
+    const handlers = {
+      keydown: handleKeyDown,
+      keyup: handleKeyUp,
+      pointerdown: handlePointerDown,
+      pointerup: handlePointerUp,
+      mousedown: handleMouseDown,
+      mouseup: handleMouseUp,
+      auxclick: handleAuxClick,
+      wheel: handleWheel,
+      pointermove: handlePointerMove,
+      touch: handleTouchUpdate
+    };
+    const handler = handlers[kind];
+    if (handler) handler(event);
+  }
+
+  function loadStoredSettings() {
+    if (!hasChromeStorage) return;
+    try {
+      chrome.storage.sync.get(null, (stored) => {
+        if (!chrome.runtime.lastError) {
+          settings = Defaults.mergeSettings(stored);
+        }
+        settingsHydrated = true;
+        if (isTopFrame) applySettingsToDOM();
+      });
+    } catch (_) {
+      settingsHydrated = true;
+      if (isTopFrame) applySettingsToDOM();
+    }
+
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'sync') return;
+      const patch = {};
+      for (const key of Object.keys(changes)) {
+        patch[key] = changes[key].newValue;
+      }
+      settings = Defaults.mergeSettings(Object.assign({}, settings, patch));
+      if (isTopFrame) applySettingsToDOM();
+    });
+  }
+
   // ===== INITIALIZE & LISTENERS =====
   function init() {
+    if (!isTopFrame) {
+      attachRelayListeners();
+      loadStoredSettings();
+      return;
+    }
+
     createOverlay();
 
-    window.addEventListener('keydown', handleKeyDown, { capture: true, passive: true });
-    window.addEventListener('keyup', handleKeyUp, { capture: true, passive: true });
-    window.addEventListener('pointerdown', handlePointerDown, { capture: true, passive: true });
-    window.addEventListener('pointermove', handlePointerMove, { capture: true, passive: true });
-    window.addEventListener('pointerup', handlePointerUp, { capture: true, passive: true });
-    window.addEventListener('pointercancel', handlePointerUp, { capture: true, passive: true });
-    window.addEventListener('touchstart', handleTouchUpdate, { capture: true, passive: true });
-    window.addEventListener('touchmove', handleTouchUpdate, { capture: true, passive: true });
-    window.addEventListener('touchend', handleTouchUpdate, { capture: true, passive: true });
-    window.addEventListener('touchcancel', handleTouchUpdate, { capture: true, passive: true });
-    window.addEventListener('mousedown', handleMouseDown, { capture: true, passive: true });
-    window.addEventListener('mouseup', handleMouseUp, { capture: true, passive: true });
-    window.addEventListener('auxclick', handleAuxClick, { capture: true, passive: true });
-    window.addEventListener('wheel', handleWheel, { capture: true, passive: true });
+    const listen = { capture: true, passive: true };
+    window.addEventListener('keydown', whenReady(handleKeyDown), listen);
+    window.addEventListener('keyup', whenReady(handleKeyUp), listen);
+    window.addEventListener('pointerdown', whenReady(handlePointerDown), listen);
+    window.addEventListener('pointermove', whenReady(handlePointerMove), listen);
+    window.addEventListener('pointerup', whenReady(handlePointerUp), listen);
+    window.addEventListener('pointercancel', whenReady(handlePointerUp), listen);
+    window.addEventListener('touchstart', whenReady(handleTouchUpdate), listen);
+    window.addEventListener('touchmove', whenReady(handleTouchUpdate), listen);
+    window.addEventListener('touchend', whenReady(handleTouchUpdate), listen);
+    window.addEventListener('touchcancel', whenReady(handleTouchUpdate), listen);
+    window.addEventListener('mousedown', whenReady(handleMouseDown), listen);
+    window.addEventListener('mouseup', whenReady(handleMouseUp), listen);
+    window.addEventListener('auxclick', whenReady(handleAuxClick), listen);
+    window.addEventListener('wheel', whenReady(handleWheel), listen);
     window.addEventListener('blur', clearAllHeldStates);
     window.addEventListener('resize', handleResizeWindow);
 
-    if (hasChromeStorage) {
-      chrome.storage.sync.get(null, (stored) => {
-        settings = Defaults.mergeSettings(stored);
-        applySettingsToDOM();
-      });
-
-      chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName !== 'sync') return;
-        const patch = {};
-        for (const key of Object.keys(changes)) {
-          patch[key] = changes[key].newValue;
-        }
-        settings = Defaults.mergeSettings(Object.assign({}, settings, patch));
-        applySettingsToDOM();
-      });
-    }
+    loadStoredSettings();
 
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
-      chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-        if (!msg || !msg.type) return;
-        if (msg.type === 'RESET_POSITION') {
-          const defaultPos = { x: 32, y: Math.max(24, window.innerHeight - 175) };
-          persistPartialSettings({ position: defaultPos });
-          applySettingsToDOM();
+      chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+        if (!msg || !sender || sender.id !== chrome.runtime.id) return;
+        if (msg.type === 'REMOTE_INPUT') {
+          if (settingsHydrated) applyRemoteInput(msg.kind, msg.detail);
           sendResponse({ ok: true });
+          return;
         }
+        if (msg.type !== 'RESET_POSITION') return;
+        const defaultPos = { x: 32, y: Math.max(24, window.innerHeight - 175) };
+        persistPartialSettings({ position: defaultPos });
+        applySettingsToDOM();
+        sendResponse({ ok: true });
       });
     }
 
-    // Expose lightweight debug/preview hook for standalone test page
-    window.__INPUT_OVERLAY_API__ = {
-      updateSettings(partial) {
-        settings = Defaults.mergeSettings(Object.assign({}, settings, partial));
-        applySettingsToDOM();
-      },
-      getSettings() {
-        return settings;
-      }
-    };
+    // demo.html loads these files as a normal page and has no chrome.storage.
+    if (!hasChromeStorage) {
+      window.__INPUT_OVERLAY_API__ = {
+        updateSettings(partial) {
+          settings = Defaults.mergeSettings(Object.assign({}, settings, partial));
+          applySettingsToDOM();
+        },
+        getSettings() {
+          return settings;
+        }
+      };
+    }
   }
 
   if (document.readyState === 'loading') {

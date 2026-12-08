@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "InputOverlay — Keystroke, Mouse & Touchpad Screen Overlay",
   "version": "1.0.0",
-  "description": "Show keystrokes, mouse clicks, scroll & touchpad gestures on screen. Live keycaster overlay for tutorials, demos & recordings.",
+  "minimum_chrome_version": "111",
+  "description": "Show keystrokes, mouse clicks, scroll & touchpad gestures on web pages. Live keycaster overlay for tutorials, demos & recordings.",
   "permissions": [
     "storage",
     "scripting"
@@ -15,12 +16,14 @@
     "default_title": "InputOverlay Settings",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
@@ -40,7 +43,8 @@
       "matches": ["<all_urls>"],
       "js": ["shared/defaults.js", "content/overlay.js"],
       "run_at": "document_idle",
-      "all_frames": false
+      "all_frames": true,
+      "match_about_blank": true
     }
   ]
 }

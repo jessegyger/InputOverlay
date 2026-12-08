@@ -114,23 +114,26 @@
     customKeyLabels: {}    // map of KeyboardEvent.code (or key) -> custom display string
   };
 
+  function readCustomLabel(custom, name) {
+    if (!name || !Object.prototype.hasOwnProperty.call(custom, name)) return '';
+    const value = custom[name];
+    if (typeof value !== 'string') return '';
+    return value.trim();
+  }
+
   function resolveKeyLabel(code, key, customKeyLabels) {
     const custom = customKeyLabels || {};
 
     // 1. Exact match on event.code (e.g. "KeyW", "Space", "ControlLeft")
-    if (code && Object.prototype.hasOwnProperty.call(custom, code) && custom[code].trim() !== '') {
-      return custom[code];
-    }
+    const byCode = readCustomLabel(custom, code);
+    if (byCode) return byCode;
 
     // 2. Exact match on event.key (case-insensitive fallback for single letters)
-    if (key && Object.prototype.hasOwnProperty.call(custom, key) && custom[key].trim() !== '') {
-      return custom[key];
-    }
+    const byKey = readCustomLabel(custom, key);
+    if (byKey) return byKey;
     if (key && key.length === 1) {
-      const upper = key.toUpperCase();
-      if (Object.prototype.hasOwnProperty.call(custom, upper) && custom[upper].trim() !== '') {
-        return custom[upper];
-      }
+      const byUpper = readCustomLabel(custom, key.toUpperCase());
+      if (byUpper) return byUpper;
     }
 
     // 3. Built-in friendly defaults by code
